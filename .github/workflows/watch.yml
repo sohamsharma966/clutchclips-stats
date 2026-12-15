@@ -1,0 +1,29 @@
+name: watch-videos
+on:
+  push:
+    paths: ["watch/queue.txt"]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "YouTube or Instagram link(s), space separated"
+        required: false
+  schedule:
+    - cron: "41 */6 * * *"
+permissions:
+  contents: write
+concurrency: { group: watch, cancel-in-progress: false }
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -U yt-dlp && sudo apt-get -qq install -y ffmpeg >/dev/null
+      - run: python watch/watch.py "${{ github.event.inputs.url }}"
+        env: { GEMINI_KEY: "${{ secrets.GEMINI_KEY }}" }
+      - run: |
+          git config user.name "clutchclips-bot"; git config user.email "bot@users.noreply.github.com"
+          git add data/watch || true
+          git diff --cached --quiet || (git commit -m "watch: new breakdowns" && git pull --rebase -q && git push -q)
